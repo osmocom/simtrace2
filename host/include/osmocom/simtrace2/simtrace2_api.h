@@ -37,6 +37,12 @@ struct osmo_st2_cardem_inst {
 	struct osim_chan_hdl *chan;
 	/* path of the underlying USB device */
 	char *usb_path;
+	struct {
+		/* did we just send a PB=0x6C and hence need to assume case2 on re-transmit? */
+		bool last_pb_was_6c;
+		/* cache of the last APDU header */
+		struct osim_apdu_cmd_hdr last_hdr;
+	} state;
 	/* opaque data TBD by user */
 	void *priv;
 };

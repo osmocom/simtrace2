@@ -178,6 +178,18 @@ static int process_do_rx_da(struct osmo_st2_cardem_inst *ci, uint8_t *buf, int l
 		exit(1);
 	}
 
+	if (data->flags & CEMU_DATA_F_TPDU_HDR && ci->state.last_pb_was_6c) {
+		LOGCI(ci, LOGL_INFO, "==== last one was 6C\n");
+		if (!memcmp(&ci->state.last_hdr, &ac.hdr, 4)) {
+			/* force case 2 treatment */
+			LOGCI(ci, LOGL_INFO, "==== last one was 6C and hdr matches!\n");
+			rc = APDU_ACT_TX_CAPDU_TO_CARD;
+			ac.lc.tot = 0;
+		}
+		LOGCI(ci, LOGL_INFO, "==== last_pb_was_6c => false\n");
+		ci->state.last_pb_was_6c = false;
+	}
+
 	if (rc & APDU_ACT_TX_CAPDU_TO_CARD) {
 		struct msgb *tmsg = msgb_alloc(1024, "TPDU");
 		struct osim_reader_hdl *rh = ci->chan->card->reader;
@@ -193,12 +205,14 @@ static int process_do_rx_da(struct osmo_st2_cardem_inst *ci, uint8_t *buf, int l
 		}
 		/* send to actual card */
 		tmsg->l3h = tmsg->tail;
+		LOGCI(ci, LOGL_INFO, "pcsc in: %s\n", msgb_hexdump(tmsg));
 		rc = rh->ops->transceive(rh, tmsg);
 		if (rc < 0) {
 			fprintf(stderr, "error during transceive: %d\n", rc);
 			msgb_free(tmsg);
 			return rc;
 		}
+		LOGCI(ci, LOGL_INFO, "pcsc out: %s\n", msgb_hexdump(tmsg));
 		/* send via GSMTAP for wireshark tracing */
 		osmo_st2_gsmtap_send_apdu(GSMTAP_SIM_APDU, tmsg->data, msgb_length(tmsg));
 
@@ -208,6 +222,16 @@ static int process_do_rx_da(struct osmo_st2_cardem_inst *ci, uint8_t *buf, int l
 		if (msgb_l3len(tmsg))
 			osmo_st2_cardem_request_pb_and_tx(ci, ac.hdr.ins, tmsg->l3h, msgb_l3len(tmsg));
 		osmo_st2_cardem_request_sw_tx(ci, ac.sw);
+		/* update our state for proper handling of case2/4 distinction */
+		if (ac.sw[0] == 0x6c) {
+			LOGCI(ci, LOGL_INFO, "==== last_pb_was_6c => true\n");
+			ci->state.last_pb_was_6c = true;
+		} else {
+			if (ci->state.last_pb_was_6c)
+				LOGCI(ci, LOGL_INFO, "==== last_pb_was_6c => false\n");
+			ci->state.last_pb_was_6c = false;
+		}
+		memcpy(&ci->state.last_hdr, &ac.hdr, sizeof(ci->state.last_hdr));
 	} else if (ac.lc.tot > ac.lc.cur) {
 		osmo_st2_cardem_request_pb_and_rx(ci, ac.hdr.ins, ac.lc.tot - ac.lc.cur);
 	}

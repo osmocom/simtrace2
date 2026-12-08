@@ -846,73 +846,40 @@ static void CCIDCommandDispatcher( void *pArg, uint8_t status, uint32_t transfer
 	}
 }
 
-
 //------------------------------------------------------------------------------
 /// SETUP request handler for a CCID device
 /// \param pRequest Pointer to a USBGenericRequest instance
 //------------------------------------------------------------------------------
-static void CCID_RequestHandler(const USBGenericRequest *pRequest)
+void usb_class_request_handler(const USBGenericRequest *pRequest)
 {
 	TRACE_DEBUG("CCID_RHl\n\r");
 
-	// Check if this is a class request
-	if (USBGenericRequest_GetType(pRequest) == USBGenericRequest_CLASS) {
+	// Check if the request is supported
+	switch (USBGenericRequest_GetRequest(pRequest)) {
 
-		// Check if the request is supported
-		switch (USBGenericRequest_GetRequest(pRequest)) {
+		case CCIDGenericRequest_ABORT:
+			TRACE_DEBUG("CCIDGenericRequest_ABORT\n\r");
+			break;
 
-			case CCIDGenericRequest_ABORT:
-				TRACE_DEBUG("CCIDGenericRequest_ABORT\n\r");
-				break;
+		case CCIDGenericRequest_GET_CLOCK_FREQUENCIES:
+			TRACE_DEBUG("Not supported: CCIDGenericRequest_GET_CLOCK_FREQUENCIES\n\r");
+			// A CCID with bNumClockSupported equal to 00h does not have 
+			// to support this request
+			break;
 
-			case CCIDGenericRequest_GET_CLOCK_FREQUENCIES:
-				TRACE_DEBUG("Not supported: CCIDGenericRequest_GET_CLOCK_FREQUENCIES\n\r");
-				// A CCID with bNumClockSupported equal to 00h does not have 
-				// to support this request
-				break;
+		case CCIDGenericRequest_GET_DATA_RATES:
+			TRACE_DEBUG("Not supported: CCIDGenericRequest_GET_DATA_RATES\n\r");
+			// A CCID with bNumDataRatesSupported equal to 00h does not have 
+			// to support this request.
+			break;
 
-			case CCIDGenericRequest_GET_DATA_RATES:
-				TRACE_DEBUG("Not supported: CCIDGenericRequest_GET_DATA_RATES\n\r");
-				// A CCID with bNumDataRatesSupported equal to 00h does not have 
-				// to support this request.
-				break;
-
-			default:
-				TRACE_WARNING( "CCIDDriver_RequestHandler: Unsupported request (%d)\n\r",
-					                                USBGenericRequest_GetRequest(pRequest));
-				USBD_Stall(0);
-		}
+		default:
+			TRACE_WARNING( "CCIDDriver_RequestHandler: Unsupported request (%d)\n\r",
+				                                USBGenericRequest_GetRequest(pRequest));
+			USBD_Stall(0);
 	}
 
-	else if (USBGenericRequest_GetType(pRequest) == USBGenericRequest_STANDARD) {
-
-		// Forward request to the standard handler
-		USBDDriver_RequestHandler(USBD_GetDriver(), pRequest);
-	}
-	else {
-
-		// Unsupported request type
-		TRACE_WARNING( "CCIDDriver_RequestHandler: Unsupported request type (%d)\n\r",
-					                                USBGenericRequest_GetType(pRequest));
-		USBD_Stall(0);
-	}
 }
-
-
-//------------------------------------------------------------------------------
-//      Exported functions
-//------------------------------------------------------------------------------
-
-//------------------------------------------------------------------------------
-/// Optional callback re-implementation
-//------------------------------------------------------------------------------
-#if !defined(NOAUTOCALLBACK)
-// not static function
-void USBDCallbacks_RequestReceived(const USBGenericRequest *request)
-{
-	CCID_RequestHandler(request);
-}
-#endif
 
 
 //------------------------------------------------------------------------------

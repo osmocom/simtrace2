@@ -43,6 +43,7 @@ void board_main_top(void)
 {
 #ifndef APPLICATION_dfu
 	usb_buf_init();
+	UART_EnableRx(true);
 #endif
 }
 

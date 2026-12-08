@@ -353,6 +353,7 @@ void board_main_top(void)
 	/* Initialize checking for card insert/remove events */
 	card_present_init();
 #endif
+	/* we intentionally do not automatically enable the UART receiver on this board (SYS#8178) */
 }
 
 static int uart_has_loopback_jumper(void)

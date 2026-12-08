@@ -226,19 +226,6 @@ int USBDFU_OverrideEnterDFU(void)
 	return 0;
 }
 
-/* returns '1' in case we should break any endless loop */
-static void check_exec_dbg_cmd(void)
-{
-	int ch;
-
-	if (!UART_IsRxReady())
-		return;
-
-	ch = UART_GetChar();
-
-	//board_exec_dbg_cmd(ch);
-}
-
 /* print a horizontal line of '=' characters; Doing this in a loop vs. using a 'const'
  * string saves us ~60 bytes of executable size (matters particularly for DFU loader) */
 static void print_line(void)
@@ -343,7 +330,6 @@ extern int main(void)
 
 	while (USBD_GetState() < USBD_STATE_CONFIGURED) {
 		WDT_Restart(WDT);
-		check_exec_dbg_cmd();
 #if 1
 		if (i >= MAX_USB_ITER * 3) {
 			TRACE_ERROR("Resetting board (USB could not be configured)\n\r");
@@ -366,7 +352,6 @@ extern int main(void)
 		putchar('\b');
 		putchar(rotor[i++ % ARRAY_SIZE(rotor)]);
 #endif
-		check_exec_dbg_cmd();
 #if 0
 		osmo_timers_prepare();
 		osmo_timers_update();

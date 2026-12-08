@@ -81,6 +81,7 @@ void board_main_top(void)
 	}
 	/* Initialize checking for card insert/remove events */
 	//card_present_init();
+	UART_EnableRx(true);
 #endif
 }
 

@@ -30,8 +30,10 @@
 #ifndef _UART_CONSOLE_
 #define _UART_CONSOLE_
 #include <stdint.h>
+#include <stdbool.h>
 
 extern void UART_Configure( uint32_t dwBaudrate, uint32_t dwMasterClock ) ;
+extern void UART_EnableRx( bool enable ) ;
 extern void UART_Exit( void ) ;
 extern void UART_PutChar( uint8_t uc ) ;
 extern void UART_PutChar_Sync( uint8_t uc ) ;

@@ -94,6 +94,7 @@ void board_main_top(void)
 #ifndef APPLICATION_dfu
 	/* Initialize checking for card insert/remove events */
 	card_present_init();
+	UART_EnableRx(true);
 #endif
 	wwan_perst_set(0, 0);
 }

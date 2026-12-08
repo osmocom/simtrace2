@@ -43,6 +43,7 @@
 
 #include <stdio.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 #include "ringbuffer.h"
 
@@ -56,11 +57,14 @@
 
 /** Is Console Initialized. */
 static uint8_t _ucIsConsoleInitialized=0;
+static bool _ucIsConsoleRxEnabled = false;
 /** Ring buffer to queue data to be sent */
 static ringbuf uart_tx_buffer;
 
 /**
  * \brief Configures an USART peripheral with the specified parameters.
+ * The UART starts in transmit-mode only, the receive is disabled until explicitly
+ * enabled via UART_EnableRx.
  *
  * \param baudrate  Baudrate at which the USART should operate (in Hz).
  * \param masterClock  Frequency of the system master clock (in Hz).
@@ -102,12 +106,32 @@ extern void UART_Configure( uint32_t baudrate, uint32_t masterClock)
 	pUart->UART_IER = UART_IER_TXRDY;
 	NVIC_SetPriority(CONSOLE_IRQ, 15); /* lowest priority */
 	NVIC_EnableIRQ(CONSOLE_IRQ);
-	
-	/* Enable receiver and transmitter */
-	pUart->UART_CR = UART_CR_RXEN | UART_CR_TXEN;
+
+	/* Enable transmitter only */
+	pUart->UART_CR = UART_CR_TXEN;
 
 	/* Remember the configuration is complete */
 	_ucIsConsoleInitialized=1 ;
+}
+
+extern void UART_EnableRx(bool enable)
+{
+	Uart *pUart = CONSOLE_UART;
+
+	/* Initialize console is not already done */
+	if ( !_ucIsConsoleInitialized )
+	{
+		UART_Configure(CONSOLE_BAUDRATE, BOARD_MCK);
+	}
+
+	if (enable)
+	{
+		pUart->UART_CR = UART_CR_RXEN;
+		_ucIsConsoleRxEnabled = true;
+	} else {
+		pUart->UART_CR = UART_CR_RXDIS;
+		_ucIsConsoleRxEnabled = false;
+	}
 }
 
 /**
@@ -219,6 +243,12 @@ extern uint32_t UART_IsRxReady( void )
 	if ( !_ucIsConsoleInitialized )
 	{
 		UART_Configure( CONSOLE_BAUDRATE, BOARD_MCK ) ;
+	}
+
+	if ( !_ucIsConsoleRxEnabled )
+	{
+		/* we simply never report any rx ready if receive is disabled */
+		return 0;
 	}
 
 	return (pUart->UART_SR & UART_SR_RXRDY) > 0 ;
